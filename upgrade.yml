@@ -1,0 +1,21 @@
+---
+#
+
+
+- name: Upgrade all packages
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    upgrade: full
+    cache_time: 3600
+    autoremove: true
+    autoclean: true
+
+  tasks:
+    - name: Upgrade all packages
+      ansible.builtin.apt:
+        upgrade: '{{ upgrade }}'
+        cache_valid_time: '{{ cache_time }}'
+        autoremove: '{{ autoremove }}'
+        autoclean: '{{ autoclean }}'
