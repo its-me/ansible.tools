@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-A small collection of Ansible playbooks for Debian/Ubuntu server administration. All playbooks target `hosts: all` and require privilege escalation (`become: true`). They depend on `ansible.posix` collection (for `mount` module).
+A small collection of Ansible playbooks for Debian/Ubuntu server administration. All playbooks target `hosts: all` and require privilege escalation (`become: true`). They depend on the `ansible.posix` collection (for the `mount` module) — no `requirements.yml` exists yet, so it must be installed manually: `ansible-galaxy collection install ansible.posix`.
+
+See [README.md](README.md) for user-facing usage docs. This file is Claude-specific guidance.
 
 ## Running playbooks
 
@@ -33,3 +35,7 @@ ansible-playbook -i <inventory> add-swap.yml -e "swap_file_size=2G"
 - All playbooks are idempotent — safe to re-run.
 - Use `changed_when` on `command` tasks to accurately reflect change state.
 - `gather_facts` is disabled when no facts are needed for performance.
+
+## License
+
+MIT (see `LICENSE`).
