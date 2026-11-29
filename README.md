@@ -26,4 +26,4 @@ ansible-playbook -i <inventory> add-swap.yml -e "swap_file_size=2G"
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE)
