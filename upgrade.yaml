@@ -9,7 +9,7 @@
 #   autoclean   Remove obsolete package files (default: true)
 #
 # Usage:
-#   ansible-playbook -i <inventory> upgrade.yml -e "upgrade=safe"
+#   ansible-playbook -i <inventory> upgrade.yaml -e "upgrade=safe"
 
 
 - name: Upgrade all packages

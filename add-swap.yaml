@@ -10,7 +10,7 @@
 # Requires the ansible.posix collection.
 #
 # Usage:
-#   ansible-playbook -i <inventory> add-swap.yml -e "swap_file_size=2G"
+#   ansible-playbook -i <inventory> add-swap.yaml -e "swap_file_size=2G"
 
 
 - name: Add swap as file

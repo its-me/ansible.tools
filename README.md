@@ -4,24 +4,24 @@ A small collection of standalone Ansible playbooks for Debian/Ubuntu server admi
 
 ## Playbooks
 
-- **upgrade.yml** — Full APT upgrade with autoremove/autoclean.
-- **add-swap.yml** — Creates and persists a swap file, idempotently.
+- **upgrade.yaml** — Full APT upgrade with autoremove/autoclean.
+- **add-swap.yaml** — Creates and persists a swap file, idempotently.
 
 ## Usage
 
 ```bash
-ansible-playbook -i <inventory> upgrade.yml
-ansible-playbook -i <inventory> add-swap.yml
+ansible-playbook -i <inventory> upgrade.yaml
+ansible-playbook -i <inventory> add-swap.yaml
 ```
 
 Key variables can be overridden at runtime:
 
 ```bash
-# upgrade.yml vars: upgrade, cache_time, autoremove, autoclean
-ansible-playbook -i <inventory> upgrade.yml -e "upgrade=safe"
+# upgrade.yaml vars: upgrade, cache_time, autoremove, autoclean
+ansible-playbook -i <inventory> upgrade.yaml -e "upgrade=safe"
 
-# add-swap.yml vars: swap_file_path, swap_file_size
-ansible-playbook -i <inventory> add-swap.yml -e "swap_file_size=2G"
+# add-swap.yaml vars: swap_file_path, swap_file_size
+ansible-playbook -i <inventory> add-swap.yaml -e "swap_file_size=2G"
 ```
 
 ## License
