@@ -1,5 +1,16 @@
 ---
+# Creates a swap file, enables it and persists it in /etc/fstab.
+# Idempotent: skips creation if the file already exists and skips
+# swapon if swap is already active.
 #
+# Variables:
+#   swap_file_path  Path of the swap file (default: /swapfile)
+#   swap_file_size  Size passed to fallocate (default: 1G)
+#
+# Requires the ansible.posix collection.
+#
+# Usage:
+#   ansible-playbook -i <inventory> add-swap.yml -e "swap_file_size=2G"
 
 
 - name: Add swap as file

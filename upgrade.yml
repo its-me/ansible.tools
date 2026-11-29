@@ -1,5 +1,15 @@
 ---
+# Upgrades all APT packages on Debian/Ubuntu hosts, then removes
+# unused dependencies and cleans the package cache.
 #
+# Variables:
+#   upgrade     APT upgrade mode: full, safe, dist, yes (default: full)
+#   cache_time  Max APT cache age in seconds before refresh (default: 3600)
+#   autoremove  Remove unused dependencies (default: true)
+#   autoclean   Remove obsolete package files (default: true)
+#
+# Usage:
+#   ansible-playbook -i <inventory> upgrade.yml -e "upgrade=safe"
 
 
 - name: Upgrade all packages
