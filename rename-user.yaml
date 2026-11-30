@@ -1,0 +1,146 @@
+---
+# Renames the login user (e.g. the cloud image default "debian") to a new
+# name, together with its primary group, home directory and sudo rights.
+#
+# A user cannot be renamed while it is logged in, so the rename is done
+# in three plays, each connecting as a different user:
+#   1. as old_username:  create a temporary sudo user with the same SSH keys
+#   2. as temp_username: rename old_username to new_username
+#   3. as new_username:  remove the temporary user
+#
+# Variables:
+#   old_username   User to rename (default: debian)
+#   new_username   New name for the user (required)
+#   temp_username  Temporary helper user (default: temp)
+#
+# The inventory must still let Ansible connect as old_username with SSH
+# keys; afterwards, connect as new_username.
+#
+# Usage:
+#   ansible-playbook -i <inventory> rename-user.yaml -e "new_username=<username>"
+
+- name: Create temporary user
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    ansible_user: '{{ old_username }}'
+    old_username: debian
+    temp_username: temp
+
+  tasks:
+    - name: Check new username is set
+      ansible.builtin.assert:
+        that:
+          - new_username is defined
+          - new_username | length > 0
+          - new_username not in [old_username, temp_username]
+        fail_msg: new_username must be set and differ from old_username and temp_username
+
+    - name: Create temporary user
+      ansible.builtin.user:
+        name: '{{ temp_username }}'
+        shell: /bin/bash
+
+    - name: Create temporary user .ssh directory
+      ansible.builtin.file:
+        path: '/home/{{ temp_username }}/.ssh'
+        state: directory
+        owner: '{{ temp_username }}'
+        group: '{{ temp_username }}'
+        mode: '0700'
+
+    - name: Copy SSH authorized keys to temporary user
+      ansible.builtin.copy:
+        src: '/home/{{ old_username }}/.ssh/authorized_keys'
+        dest: '/home/{{ temp_username }}/.ssh/authorized_keys'
+        remote_src: true
+        owner: '{{ temp_username }}'
+        group: '{{ temp_username }}'
+        mode: '0600'
+
+    - name: Grant temporary user sudo rights
+      ansible.builtin.copy:
+        content: "{{ temp_username }} ALL=(ALL) NOPASSWD:ALL\n"
+        dest: '/etc/sudoers.d/98-{{ temp_username }}'
+        owner: root
+        group: root
+        mode: '0440'
+        validate: visudo -cf %s
+
+- name: Rename user
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    ansible_user: '{{ temp_username }}'
+    old_username: debian
+    temp_username: temp
+
+  tasks:
+    - name: Kill old user processes
+      ansible.builtin.command: 'pkill -KILL -u {{ old_username }}'
+      register: kill_old
+      changed_when: kill_old.rc == 0
+      failed_when: kill_old.rc not in [0, 1]
+
+    - name: Check old user group
+      ansible.builtin.getent:
+        database: group
+        key: '{{ old_username }}'
+      failed_when: false
+
+    - name: Rename user
+      ansible.builtin.command: 'usermod --login {{ new_username }} --comment {{ new_username }} {{ old_username }}'
+      changed_when: true
+
+    - name: Rename user group
+      ansible.builtin.command: 'groupmod --new-name {{ new_username }} {{ old_username }}'
+      changed_when: true
+      when: old_username in ansible_facts.getent_group | default({})
+
+    - name: Move home directory
+      ansible.builtin.command: 'usermod --home /home/{{ new_username }} --move-home {{ new_username }}'
+      changed_when: true
+
+    - name: Remove old user from cloud-init sudoers
+      ansible.builtin.lineinfile:
+        path: /etc/sudoers.d/90-cloud-init-users
+        regexp: '^{{ old_username }}\s'
+        state: absent
+        validate: visudo -cf %s
+
+    - name: Grant new user sudo rights
+      ansible.builtin.copy:
+        content: "{{ new_username }} ALL=(ALL) NOPASSWD:ALL\n"
+        dest: '/etc/sudoers.d/99-{{ new_username }}'
+        owner: root
+        group: root
+        mode: '0440'
+        validate: visudo -cf %s
+
+- name: Remove temporary user
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    ansible_user: '{{ new_username }}'
+    temp_username: temp
+
+  tasks:
+    - name: Kill temporary user processes
+      ansible.builtin.command: 'pkill -KILL -u {{ temp_username }}'
+      register: kill_temp
+      changed_when: kill_temp.rc == 0
+      failed_when: kill_temp.rc not in [0, 1]
+
+    - name: Remove temporary user
+      ansible.builtin.user:
+        name: '{{ temp_username }}'
+        state: absent
+        remove: true
+
+    - name: Remove temporary user sudo rights
+      ansible.builtin.file:
+        path: '/etc/sudoers.d/98-{{ temp_username }}'
+        state: absent
