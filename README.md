@@ -6,7 +6,7 @@ A small collection of standalone Ansible playbooks for Debian/Ubuntu server admi
 
 - **upgrade.yaml** — Full APT upgrade with autoremove/autoclean.
 - **add-swap.yaml** — Creates and persists a swap file, idempotently.
-- **rename-user.yaml** — Renames the login user (e.g. `debian`), its group, home directory and sudo rights.
+- **rename-user.yaml** — Renames a user (default: `debian`), its group, home directory and sudo rights.
 
 ## Usage
 
@@ -24,7 +24,8 @@ ansible-playbook -i <inventory> upgrade.yaml -e "upgrade=safe"
 # add-swap.yaml vars: swap_file_path, swap_file_size
 ansible-playbook -i <inventory> add-swap.yaml -e "swap_file_size=2G"
 
-# rename-user.yaml vars: old_username, new_username (required), temp_username
+# rename-user.yaml vars: old_username (default: debian),
+# new_username (default: local user), temp_username
 ansible-playbook -i <inventory> rename-user.yaml -e "new_username=<username>"
 ```
 

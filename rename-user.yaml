@@ -1,22 +1,16 @@
 ---
-# Renames the login user (e.g. the cloud image default "debian") to a new
-# name, together with its primary group, home directory and sudo rights.
-#
-# A user cannot be renamed while it is logged in, so the rename is done
-# in three plays, each connecting as a different user:
-#   1. as old_username:  create a temporary sudo user with the same SSH keys
-#   2. as temp_username: rename old_username to new_username
-#   3. as new_username:  remove the temporary user
+# Renames a user (default: "debian") along with its group, home
+# directory and sudo rights, using a temporary user that is removed at
+# the end. Requires SSH key login. Connect as the new user afterwards.
 #
 # Variables:
 #   old_username   User to rename (default: debian)
-#   new_username   New name for the user (required)
-#   temp_username  Temporary helper user (default: temp)
-#
-# The inventory must still let Ansible connect as old_username with SSH
-# keys; afterwards, connect as new_username.
+#   new_username   New name (default: local user)
+#   temp_username  Temporary user (default: temp)
 #
 # Usage:
+#   ansible-playbook -i <inventory> rename-user.yaml
+#   ansible-playbook -i <inventory> rename-user.yaml -u <remote_username>
 #   ansible-playbook -i <inventory> rename-user.yaml -e "new_username=<username>"
 
 - name: Create temporary user
@@ -24,18 +18,41 @@
   gather_facts: false
   become: true
   vars:
-    ansible_user: '{{ old_username }}'
-    old_username: debian
     temp_username: temp
 
   tasks:
-    - name: Check new username is set
+    - name: Detect login user
+      ansible.builtin.command: whoami
+      become: false
+      register: login_user
+      changed_when: false
+
+    - name: Set usernames
+      ansible.builtin.set_fact:
+        old_username: "{{ old_username | default('debian') }}"
+        new_username: "{{ new_username | default(lookup('ansible.builtin.pipe', 'id -un')) }}"
+
+    - name: Check usernames
       ansible.builtin.assert:
         that:
-          - new_username is defined
           - new_username | length > 0
           - new_username not in [old_username, temp_username]
-        fail_msg: new_username must be set and differ from old_username and temp_username
+          - old_username != temp_username
+        fail_msg: >-
+          Cannot rename "{{ old_username }}" to "{{ new_username }}": new_username
+          must differ from old_username and temp_username ("{{ temp_username }}")
+
+    - name: Look up users
+      ansible.builtin.getent:
+        database: passwd
+
+    - name: Check user to rename exists and new username is free
+      ansible.builtin.assert:
+        that:
+          - old_username in ansible_facts.getent_passwd
+          - new_username not in ansible_facts.getent_passwd
+        fail_msg: >-
+          User "{{ old_username }}" must exist and "{{ new_username }}" must not
 
     - name: Create temporary user
       ansible.builtin.user:
@@ -52,7 +69,7 @@
 
     - name: Copy SSH authorized keys to temporary user
       ansible.builtin.copy:
-        src: '/home/{{ old_username }}/.ssh/authorized_keys'
+        src: '{{ ansible_facts.getent_passwd[login_user.stdout][4] }}/.ssh/authorized_keys'
         dest: '/home/{{ temp_username }}/.ssh/authorized_keys'
         remote_src: true
         owner: '{{ temp_username }}'
@@ -74,7 +91,6 @@
   become: true
   vars:
     ansible_user: '{{ temp_username }}'
-    old_username: debian
     temp_username: temp
 
   tasks:
