@@ -2,22 +2,26 @@
 # Upgrades all APT packages on Debian/Ubuntu hosts, then removes
 # unused dependencies and cleans the package cache.
 #
+# The default safe mode never removes packages, so upgrades that need
+# a removal are kept back and listed in a warning at the end; run with
+# upgrade=full to install them.
+#
 # Variables:
-#   upgrade     APT upgrade mode: full, safe, dist, yes (default: full)
+#   upgrade     APT upgrade mode: safe, full, dist, yes (default: safe)
 #   cache_time  Max APT cache age in seconds before refresh (default: 3600)
 #   autoremove  Remove unused dependencies (default: true)
 #   autoclean   Remove obsolete package files (default: true)
 #
 # Usage:
-#   ansible-playbook -i <inventory> upgrade.yaml -e "upgrade=safe"
-
+#   ansible-playbook -i <inventory> upgrade.yaml
+#   ansible-playbook -i <inventory> upgrade.yaml -e "upgrade=full"
 
 - name: Upgrade all packages
   hosts: all
   gather_facts: false
   become: true
   vars:
-    upgrade: full
+    upgrade: safe
     cache_time: 3600
     autoremove: true
     autoclean: true
@@ -29,3 +33,18 @@
         cache_valid_time: '{{ cache_time }}'
         autoremove: '{{ autoremove }}'
         autoclean: '{{ autoclean }}'
+
+    - name: List packages kept back  # noqa: command-instead-of-module (read-only simulation)
+      ansible.builtin.command: apt-get --simulate dist-upgrade
+      register: pending_upgrades
+      changed_when: false
+      check_mode: false
+
+    - name: Warn about packages kept back
+      ansible.builtin.debug:
+        msg: >-
+          Kept back: {{ kept_back | join(', ') }}.
+          Run with -e upgrade=full to install them.
+      vars:
+        kept_back: "{{ pending_upgrades.stdout_lines | select('match', '^Inst \\S+ \\[') | map('split', ' ') | map(attribute=1) | list }}"
+      when: kept_back | length > 0
