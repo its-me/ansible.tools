@@ -1,17 +1,22 @@
 ---
 # Creates a swap file, enables it and persists it in /etc/fstab.
 # Idempotent: skips creation if the file already exists and skips
-# swapon if swap is already active.
+# swapon if the file is already in use.
+#
+# The default size is based on RAM, rounded up to whole GB because the
+# kernel reports a bit less than the VPS plan provides (e.g. 7.7 GB on
+# an 8 GB plan): equal to RAM below 8 GB, half of RAM from 8 GB up.
+# Without swap_file_size, hosts that already have swap are left alone.
 #
 # Variables:
 #   swap_file_path  Path of the swap file (default: /swapfile)
-#   swap_file_size  Size passed to fallocate (default: 1G)
+#   swap_file_size  Size passed to fallocate (default: based on RAM)
 #
 # Requires the ansible.posix collection.
 #
 # Usage:
+#   ansible-playbook -i <inventory> add-swap.yaml
 #   ansible-playbook -i <inventory> add-swap.yaml -e "swap_file_size=2G"
-
 
 - name: Add swap as file
   hosts: all
@@ -19,18 +24,28 @@
   become: true
   vars:
     swap_file_path: /swapfile
-    swap_file_size: 1G
+    ram_gb: "{{ (ansible_facts['memtotal_mb'] / 1024) | round(0, 'ceil') | int }}"
+    auto_swap_gb: "{{ ram_gb | int if ram_gb | int < 8 else (ram_gb | int / 2) | round(0, 'ceil') | int }}"
 
   tasks:
+    - name: Skip host with swap already enabled
+      ansible.builtin.meta: end_host
+      when:
+        - swap_file_size is not defined
+        - ansible_facts['swaptotal_mb'] > 0
+
+    - name: Set swap file size
+      ansible.builtin.set_fact:
+        swap_file_size: "{{ swap_file_size | default(auto_swap_gb ~ 'G') }}"
+
     - name: Check swap file
       ansible.builtin.stat:
         path: '{{ swap_file_path }}'
       register: swap_file
 
     - name: Create swap file
-      ansible.builtin.command: fallocate --length {{ swap_file_size }} {{ swap_file_path }}
-      register: create_swap
-      changed_when: create_swap.rc != 0
+      ansible.builtin.command: 'fallocate --length {{ swap_file_size }} {{ swap_file_path }}'
+      changed_when: true
       when: not swap_file.stat.exists
 
     - name: Set swap file permissions
@@ -42,15 +57,18 @@
 
     - name: Format swap file
       ansible.builtin.command: 'mkswap {{ swap_file_path }}'
-      register: make_swap
-      changed_when: make_swap.rc != 0
+      changed_when: true
       when: not swap_file.stat.exists
+
+    - name: Check active swap
+      ansible.builtin.command: swapon --show=NAME --noheadings
+      register: active_swap
+      changed_when: false
 
     - name: Enable swap
       ansible.builtin.command: 'swapon {{ swap_file_path }}'
-      register: enable_swap
-      changed_when: enable_swap.rc != 0
-      when: ansible_swaptotal_mb == 0
+      changed_when: true
+      when: swap_file_path not in active_swap.stdout_lines
 
     - name: Add swap entry in fstab
       ansible.posix.mount:

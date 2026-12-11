@@ -5,7 +5,7 @@ A small collection of standalone Ansible playbooks for Debian/Ubuntu server admi
 ## Playbooks
 
 - **upgrade.yaml** — Full APT upgrade with autoremove/autoclean.
-- **add-swap.yaml** — Creates and persists a swap file, idempotently.
+- **add-swap.yaml** — Creates and persists a swap file sized from RAM, idempotently.
 - **rename-user.yaml** — Renames a user (default: `debian`), its group, home directory and sudo rights.
 
 ## Usage
