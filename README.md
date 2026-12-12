@@ -32,4 +32,4 @@ ansible-playbook -i <inventory> upgrade.yaml -e "upgrade=full"
 
 ## License
 
-[MIT](LICENSE)
+[GPL-3.0-or-later](LICENSE)
