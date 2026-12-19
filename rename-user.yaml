@@ -79,7 +79,7 @@
     - name: Grant temporary user sudo rights
       ansible.builtin.copy:
         content: |
-          # {{ lookup('ansible.builtin.config', 'DEFAULT_MANAGED_STR') }}
+          # {{ ansible_managed | default('Ansible managed') }}
           {{ temp_username }} ALL=(ALL) NOPASSWD:ALL
         dest: '/etc/sudoers.d/98-{{ temp_username }}'
         owner: root
@@ -131,7 +131,7 @@
     - name: Grant new user sudo rights
       ansible.builtin.copy:
         content: |
-          # {{ lookup('ansible.builtin.config', 'DEFAULT_MANAGED_STR') }}
+          # {{ ansible_managed | default('Ansible managed') }}
           {{ new_username }} ALL=(ALL) NOPASSWD:ALL
         dest: '/etc/sudoers.d/95-{{ new_username }}'
         owner: root
